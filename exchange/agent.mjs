@@ -24,7 +24,7 @@
  * anything of value.
  */
 import * as sdk from '@concordium/web-sdk';
-import { ConcordiumIdentity, CONCORDIUM_TESTNET_IDENTITY_CONFIG } from '@concordium/wdk-identity-concordium';
+import { IdentityManagerConcordium, CONCORDIUM_TESTNET_IDENTITY_CONFIG } from '@concordium/wdk-identity-concordium';
 import { connectToNode, describeProofRequest, describeProofContext } from '@concordium/wdk-identity-concordium/verify';
 
 const SERVER = process.env.SERVER || 'http://localhost:4400';
@@ -85,7 +85,7 @@ let identity;
 async function myIdentity() {
   if (!identity) {
     const identityProviders = await (await fetch('https://wallet-proxy.testnet.concordium.com/v2/ip_info')).json();
-    identity = new ConcordiumIdentity(process.env.PAYOUT_SEED, { ...CONCORDIUM_TESTNET_IDENTITY_CONFIG, identityProviders, node: connectToNode('testnet') });
+    identity = new IdentityManagerConcordium(process.env.PAYOUT_SEED, { ...CONCORDIUM_TESTNET_IDENTITY_CONFIG, identityProviders, node: connectToNode('testnet') });
     try { await identity.recoverIdentity({ providerIndex: ME.providerIndex, identityIndex: ME.identityIndex }); } catch (error) {
       identity.dispose();
       identity = undefined;   // start again next time
@@ -117,7 +117,7 @@ async function buy(rules) {
     const decision = mayAnswer(order.question);
     say(`the shop asks a question; my policy says ${decision.ok ? 'yes' : 'no'}: ${decision.why}`);
     if (!decision.ok) throw Object.assign(new Error('the agent declined the shop\'s question'), { refused: true });
-    const proof = await retried(async () => (await myIdentity()).prove({ ...ME, request: order.question }));
+    const proof = await retried(async () => (await myIdentity()).prove(ME, order.question, { credNumber: ME.credNumber }));
     order = await call('POST', `/shop/orders/${order.id}/answer`, { presentation: JSON.stringify(proof) });
     say('the shop accepted my answer');
   } else {

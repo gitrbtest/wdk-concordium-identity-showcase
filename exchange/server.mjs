@@ -650,7 +650,7 @@ async function withRetries(work, tries = 3) {
     try {
       return await work();
     } catch (error) {
-      if (error?.reason !== 'node' || attempt >= tries) throw error;
+      if (error?.concordiumReason !== 'node' || attempt >= tries) throw error;
       console.log(`The node did not answer (${error.detail}); asking again in ${3 * attempt} s.`);
       await new Promise((resolve) => setTimeout(resolve, 3000 * attempt));
     }
@@ -984,7 +984,7 @@ const routes = {
           await receivePledge(p, body);
         } catch (error) {
           p.status = 'error';
-          p.checks = [{ label: 'The pledge could be checked', ok: false, why: error?.reason === 'node'
+          p.checks = [{ label: 'The pledge could be checked', ok: false, why: error?.concordiumReason === 'node'
             ? `Concordium's testnet node did not answer (${error.detail}). Please pledge again.` : error.message }];
         }
       }
@@ -1001,7 +1001,7 @@ const routes = {
           await receiveAgeAnswer(c, body.presentation);
         } catch (error) {
           c.status = 'error';
-          c.checks = [{ label: 'The answer could be checked', ok: false, why: error?.reason === 'node'
+          c.checks = [{ label: 'The answer could be checked', ok: false, why: error?.concordiumReason === 'node'
             ? `Concordium's testnet node did not answer (${error.detail}). Please ask again.` : error.message }];
         }
       }
@@ -1018,7 +1018,7 @@ const routes = {
       } catch (error) {
         w.status = 'error';
         w.checks = [{ label: 'The answer could be checked', ok: false,
-          why: error?.reason === 'node' ? `Concordium's testnet node did not answer (${error.detail}). Please try again with a new withdrawal.` : error.message }];
+          why: error?.concordiumReason === 'node' ? `Concordium's testnet node did not answer (${error.detail}). Please try again with a new withdrawal.` : error.message }];
       }
       if (w.status === 'released') payOut(w); // in the background: the page follows it
     }

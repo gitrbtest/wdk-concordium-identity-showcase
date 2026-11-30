@@ -32,7 +32,7 @@ exchange/      the organisations' side: one Node.js server (port 4400) with the 
   test-card.mjs            a stand-in card holder for tab 5
   .env.payout.example      template: the testnet accounts that pay (works as it is)
   .env.ethereum.example    template: your own Ethereum test seed
-  packages/                our packages, packed (see "Which version of the packages")
+  packages/                our packages, packed (see "The packages it uses")
 wallet-app/    Maya's phone: a React Native (Expo) app built on the identity package's React Native example, with
                the requests card, "My pledges", the Ethereum account (WDK's EVM module) and the company card
 ```
@@ -42,7 +42,7 @@ wallet-app/    Maya's phone: a React Native (Expo) app built on the identity pac
 - **Node.js 22** or newer, and **Git**.
 - For the phone app: **Android Studio** with an emulator (any recent phone image), **Java 17**, and the environment
   variables `JAVA_HOME` (your JDK 17) and `ANDROID_HOME` (your Android SDK). The identity package's React Native
-  example explains this set-up step by step: `identity/examples/react-native/README.md` in the fork.
+  example explains this set-up step by step: `identity/examples/react-native/README.md` in the same repository as the packages (below).
 - A browser, for the demo page.
 
 ## Set it up (once)
@@ -79,6 +79,9 @@ build takes a few minutes):
 cd ..\wallet-app
 npm run android
 ```
+
+The app's JavaScript is prepared once, which can take five to ten minutes: Concordium's cryptography is a 55 MB file. The
+command lets Node use up to 12 GB of memory for it, so the computer needs that much free. Later starts are quick.
 
 **4. Make Maya's wallet** in the app: "Create a new wallet", then "2. Verify your identity": choose Concordium's
 test identity provider (provider 0) and fill in its test form. Type first name **Maya**, last name **Example** and ID document number **MX1234567** (so tab 1 recognises
@@ -170,11 +173,14 @@ CCD (for example with Concordium's testnet wallet faucet), or put your own testn
 
 The showcase comes with the packages it uses, as packed snapshots in `exchange\packages\` and `wallet-app\packages\`: the
 identity package (`@concordium/wdk-identity-concordium`) and the wallet package (`@concordium/wdk-wallet-concordium`).
-Nothing has to be fetched from a branch. WDK's EVM module and everything else are fixed versions from npm.
+WDK's EVM module and everything else are fixed versions from npm.
 
-The showcase is written for these snapshots. The packages in
-[`wdk-wallet-and-identity`](https://github.com/gitrbtest/tether-wdk-concordium/tree/wdk-wallet-and-identity) have a
-different API, so the showcase's code has to be changed before it can use them.
+They are packed from [`wdk-wallet-and-identity`](https://github.com/gitrbtest/tether-wdk-concordium/tree/wdk-wallet-and-identity).
+The identity package uses base classes that are proposed to Tether, so `npm install` fetches them with Git from a fork of
+Tether's `wdk-wallet`.
+
+The showcase creates the identity module's `IdentityManagerConcordium` itself. It does not use the proposed
+`registerIdentity` of WDK Core, so it shows what the module does, not how it would be registered with WDK.
 
 ## Ports
 

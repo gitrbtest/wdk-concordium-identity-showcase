@@ -3,7 +3,7 @@
  * (the phone's kind of node client), and Concordium's native cryptography plugged in (see modules/concordium-native).
  */
 import * as sdk from '@concordium/web-sdk';
-import { ConcordiumIdentity, IdentityProviders, CONCORDIUM_TESTNET_IDENTITY_CONFIG } from '@concordium/wdk-identity-concordium';
+import { IdentityManagerConcordium, CONCORDIUM_TESTNET_IDENTITY_CONFIG } from '@concordium/wdk-identity-concordium';
 import { nativeConcordiumCryptography } from '../modules/concordium-native';
 
 /** Where the identity provider's page sends the browser back: this app's own address (see "scheme" in app.json). */
@@ -20,13 +20,13 @@ export async function identityProviders() {
 /** The identity object for this seed phrase. Dispose of it when the wallet locks or the app stops. */
 export async function identityFor(seedPhrase) {
   const config = { ...CONCORDIUM_TESTNET_IDENTITY_CONFIG, identityProviders: await identityProviders(), node };
-  return new ConcordiumIdentity(seedPhrase, config, { cryptography: nativeConcordiumCryptography });
+  return new IdentityManagerConcordium(seedPhrase, { ...config, cryptography: nativeConcordiumCryptography });
 }
 
-/** The providers a person can verify with: identities of people, with a verification page. */
-export async function personProviders() {
-  const all = await new IdentityProviders(await identityProviders()).list();
-  return all.filter((p) => p.kind === 'person' && p.issuanceStart);
+/** The providers a person can verify with (checked against the chain by the identity manager): identities of people. */
+export async function personProviders(identity) {
+  const all = await identity.getProviders();
+  return all.filter((p) => p.kind === 'person');
 }
 
 /** An account's CCD balance, read from the node (in CCD). */

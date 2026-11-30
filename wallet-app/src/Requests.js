@@ -48,7 +48,7 @@ export async function fetchRequest(identity, summary, { relay, code }, seedPhras
   const response = await fetch(`${relay}/relay/${encodeURIComponent(code.trim().toUpperCase())}`);
   const question = await response.json();
   if (!response.ok) throw new Error(question.error ?? `The website answered ${response.status}.`);
-  const { providerIndex, identityIndex } = summary;
+  const reference = summary.identity; // { providerIndex, identityIndex }
   if (question.kind === 'age') return { relay, code: code.trim().toUpperCase(), question, account: null }; // no account involved
   if (question.kind === 'pay') {
     const myAddress = await ethereumAddress(seedPhrase);
@@ -57,22 +57,22 @@ export async function fetchRequest(identity, summary, { relay, code }, seedPhras
   }
   if (question.kind === 'pledge') {
     // Any of the identity's accounts can answer; the pledge is paid from the wallet's Ethereum account.
-    const [account] = await identity.accountsThatCanAnswer({ providerIndex, identityIndex, request: question.request });
+    const [account] = await identity.accountsThatCanAnswer(reference, question.request);
     const payFrom = await ethereumAddress(seedPhrase);
     return { relay, code: code.trim().toUpperCase(), question, account: account ?? null, payFrom,
       text: question.pledge.textTemplate.replace('{payFrom}', payFrom) };
   }
   // The accounts of this identity that can truly answer (none if the identity cannot, e.g. a provider not accepted).
-  const accounts = await identity.accountsThatCanAnswer({ providerIndex, identityIndex, request: question.request });
+  const accounts = await identity.accountsThatCanAnswer(reference, question.request);
   return { relay, code: code.trim().toUpperCase(), question, account: accounts.find((a) => a.address === question.account) ?? null };
 }
 
 /** Build the proof here (the person agreed) and send it back. Returns the website's reply. */
 export async function approveRequest(identity, summary, { relay, code, question, account, payFrom, text }, seedPhrase) {
-  const { providerIndex, identityIndex } = summary;
+  const reference = summary.identity; // { providerIndex, identityIndex }
   if (question.kind === 'age') {
     // From the identity itself; refused before anything is built if the answer would not be true.
-    const proof = await identity.prove({ providerIndex, identityIndex, request: question.request });
+    const proof = await identity.prove(reference, question.request);
     return send(relay, code, { presentation: JSON.stringify(proof) });
   }
   if (question.kind === 'pay') {
@@ -81,12 +81,12 @@ export async function approveRequest(identity, summary, { relay, code, question,
   }
   if (question.kind === 'pledge') {
     // Who: the Concordium proof. Which address pays: the pledge text signed with the Ethereum key. Both for this pledge.
-    const proof = await identity.prove({ providerIndex, identityIndex, request: question.request, credNumber: account.credNumber });
+    const proof = await identity.prove(reference, question.request, { credNumber: account.credNumber });
     const signature = await ethereumSign(seedPhrase, text);
     return send(relay, code, { presentation: JSON.stringify(proof), payFrom, signature });
   }
   // From the account being withdrawn to: the proof names it.
-  const proof = await identity.prove({ providerIndex, identityIndex, request: question.request, credNumber: account.credNumber });
+  const proof = await identity.prove(reference, question.request, { credNumber: account.credNumber });
   return send(relay, code, { presentation: JSON.stringify(proof) });
 }
 

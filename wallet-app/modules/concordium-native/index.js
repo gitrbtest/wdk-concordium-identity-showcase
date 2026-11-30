@@ -1,7 +1,7 @@
 /**
  * Concordium's native cryptography, as the identity package's cryptography plug-in:
  *
- *   new ConcordiumIdentity(seedPhrase, config, { cryptography: nativeConcordiumCryptography });
+ *   new IdentityManagerConcordium(seedPhrase, { ...config, cryptography: nativeConcordiumCryptography });
  *
  * On a phone with React Native, Concordium's JavaScript SDK runs its cryptography as plain JavaScript (there is no
  * WebAssembly), far too slow. Concordium publishes the same cryptography compiled for Android (its Android SDK); the

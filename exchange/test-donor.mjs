@@ -12,7 +12,7 @@
  * emptied by bots). Pledging is read-only. Paying and setup send Sepolia testnet transactions (test ETH for fees).
  * Testnet only: never for anything of value.
  */
-import { ConcordiumIdentity, CONCORDIUM_TESTNET_IDENTITY_CONFIG } from '@concordium/wdk-identity-concordium';
+import { IdentityManagerConcordium, CONCORDIUM_TESTNET_IDENTITY_CONFIG } from '@concordium/wdk-identity-concordium';
 import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodejs';
 import WalletManagerEvm from '@tetherto/wdk-wallet-evm';
 import { Interface, JsonRpcProvider, formatEther } from 'ethers';
@@ -63,7 +63,7 @@ const providerIndex = 0;
 
 const identityProviders = await (await fetch('https://wallet-proxy.testnet.concordium.com/v2/ip_info')).json();
 const node = new ConcordiumGRPCNodeClient('grpc.testnet.concordium.com', 20000, credentials.createSsl());
-const identity = new ConcordiumIdentity(PUBLIC_TEST_PHRASE, { ...CONCORDIUM_TESTNET_IDENTITY_CONFIG, identityProviders, node });
+const identity = new IdentityManagerConcordium(PUBLIC_TEST_PHRASE, { ...CONCORDIUM_TESTNET_IDENTITY_CONFIG, identityProviders, node });
 const ethereum = new WalletManagerEvm(ETHEREUM_SEED, { provider: SEPOLIA });
 
 try {
@@ -94,9 +94,9 @@ try {
     // Who: a Concordium proof from one of the identity's accounts.
     const { identityIndex } = donor;
     await identity.recoverIdentity({ providerIndex, identityIndex });
-    const [account] = await identity.accountsThatCanAnswer({ providerIndex, identityIndex, request: question.request });
+    const [account] = await identity.accountsThatCanAnswer({ providerIndex, identityIndex }, question.request);
     if (!account) throw new Error('This identity cannot answer the question.');
-    const proof = await identity.prove({ providerIndex, identityIndex, request: question.request, credNumber: account.credNumber });
+    const proof = await identity.prove({ providerIndex, identityIndex }, question.request, { credNumber: account.credNumber });
     // Which address pays: the pledge text, signed with the Ethereum key.
     const evm = await ethereum.getAccountByPath(`0'/0/${donor.evmIndex}`);
     const payFrom = await evm.getAddress();

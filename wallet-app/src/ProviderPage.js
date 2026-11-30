@@ -3,7 +3,7 @@
  * the browser back.
  *
  * When the person finishes, the provider sends the browser to the app's return address (RETURN_ADDRESS, the
- * redirectUri given to createIdentityRequest), with its reply after a '#', e.g.
+ * returnUrl given to startVerification), with its reply after a '#', e.g.
  *   concordiumwdkexample://identity/return#code_uri=https://…
  * Browsers never send the part after '#' anywhere, so the app must read the address itself. The WebView asks the app
  * before every page it opens (onShouldStartLoadWithRequest): every address of the provider's own pages is allowed;

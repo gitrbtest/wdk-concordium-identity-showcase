@@ -421,7 +421,7 @@
     <section class="card wide">
       <div class="step">The wallet's side</div>
       <p class="note">The restore, in the wallet app, around our identity package and Tether's WDK EVM module (shortened):</p>
-      <pre>const identity = new ConcordiumIdentity(seedPhrase, config, { cryptography: nativeConcordiumCryptography });
+      <pre>const identity = new IdentityManagerConcordium(seedPhrase, { ...config, cryptography: nativeConcordiumCryptography });
 const { identities } = await identity.recoverAll();   // identities back from their providers, accounts found on chain
 const found = identities.find((x) => x.accounts?.length);
 await secureStorage.keep(await identity.exportIdentity(found));

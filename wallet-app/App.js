@@ -29,7 +29,7 @@ import { findMyPledges, DEFAULT_RELAY, readRequestLink, fetchRequest, approveReq
 const PUBLIC_TEST_PHRASE = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
 export default function App() {
-  const identity = useRef(null); // the ConcordiumIdentity for this seed phrase
+  const identity = useRef(null); // the IdentityManagerConcordium for this seed phrase
   const [screen, setScreen] = useState('loading'); // loading | wallet | verify | collecting | identity
   const [busy, setBusy] = useState(null);           // what is happening, while it happens
   const [error, setError] = useState(null);
@@ -62,7 +62,7 @@ export default function App() {
       await work();
     } catch (e) {
       console.warn(`${label} failed:`, e?.stack ?? e);
-      setError(`${e?.name ?? 'Error'}${e?.reason ? ` (${e.reason})` : ''}: ${e?.message ?? e}`);
+      setError(`${e?.name ?? 'Error'}${e?.concordiumReason ?? e?.reason ? ` (${e.concordiumReason ?? e.reason})` : ''}: ${e?.message ?? e}`);
     } finally {
       setBusy(null);
     }
@@ -83,7 +83,7 @@ export default function App() {
     const kept = await store.loadIdentity();
     if (kept) { await showIdentity(await identity.current.importIdentity(kept)); return; }
 
-    setProviders(await personProviders());
+    setProviders(await personProviders(identity.current));
     setScreen('verify');
   });
   useEffect(() => { start(); return () => identity.current?.dispose(); }, []);
@@ -103,12 +103,12 @@ export default function App() {
     identity.current = await identityFor(words);
     // The package gets every identity back from the providers, and finds each one's accounts on chain.
     const { identities } = await identity.current.recoverAll();
-    const now = new Date().toISOString().slice(0, 7).replace('-', '');
+    const now = new Date();
     const found = identities.find((x) => x.summary.validTo >= now && x.accounts?.length) ?? identities.find((x) => x.summary.validTo >= now);
     setRestoreWords('');
     setShowTyped(false);
-    if (!found) { setProviders(await personProviders()); setScreen('verify'); throw new Error('No identity was found for this seed phrase: verify a new one.'); }
-    await store.keepIdentity(await identity.current.exportIdentity({ providerIndex: found.providerIndex, identityIndex: found.identityIndex }));
+    if (!found) { setProviders(await personProviders(identity.current)); setScreen('verify'); throw new Error('No identity was found for this seed phrase: verify a new one.'); }
+    await store.keepIdentity(await identity.current.exportIdentity(found.summary.identity));
     await showIdentity(found.summary);
     // The pledges lived only on the old phone: ask the organisations this wallet knows (here Example Community Fund).
     try {
@@ -121,10 +121,9 @@ export default function App() {
 
   // ---- 2. Verify: the provider's page in a WebView ----
   const verifyWith = (provider) => step(`Preparing the request for ${provider.name}…`, async () => {
-    const providerIndex = provider.index;
-    const identityIndex = await identity.current.nextIdentityIndex({ providerIndex }); // the next free number
-    const { issuanceUrl } = await identity.current.createIdentityRequest({ providerIndex, identityIndex, redirectUri: RETURN_ADDRESS });
-    setPage({ url: issuanceUrl, providerIndex, identityIndex });
+    // The next free identity number with this provider is taken by startVerification itself.
+    const { url, identity: reference } = await identity.current.startVerification({ provider: provider.id, returnUrl: RETURN_ADDRESS });
+    setPage({ url, ...reference });
   });
 
   /** The WebView caught the return address: keep the provider's reply first, then collect the identity. */
@@ -132,18 +131,17 @@ export default function App() {
     const { providerIndex, identityIndex } = page;
     setPage(null);
     step('Reading the provider\'s reply…', async () => {
-      const { codeUri } = identity.current.parseIdentityCallback(callbackUrl); // no network call
-      const pending = { codeUri, providerIndex, identityIndex };
-      await store.keepPending(pending); // so a restart can carry on (kept privately: the code_uri serves the details)
+      const pending = { reply: callbackUrl, providerIndex, identityIndex };
+      await store.keepPending(pending); // so a restart can carry on (kept privately: the reply leads to the details)
       await collect(pending);
     });
   };
 
   // ---- 3. Identity: collected (waiting for the provider if needed), checked, kept ----
-  const collect = async ({ codeUri, providerIndex, identityIndex }) => {
+  const collect = async ({ reply, providerIndex, identityIndex }) => {
     setScreen('collecting');
     setBusy('Waiting for the identity provider…');
-    const issued = await identity.current.waitForIdentity(codeUri, { providerIndex, identityIndex });
+    const issued = await identity.current.completeVerification({ providerIndex, identityIndex }, reply);
     await store.keepIdentity(await identity.current.exportIdentity({ providerIndex, identityIndex }));
     await store.forgetPending();
     await showIdentity(issued);
@@ -153,15 +151,14 @@ export default function App() {
     summaryRef.current = s;
     setSummary(s);
     setScreen('identity');
-    const [first] = await identity.current.findAccounts({ providerIndex: s.providerIndex, identityIndex: s.identityIndex });
+    const [first] = await identity.current.findAccounts(s.identity);
     setAccount(first ? { address: first.address, credNumber: first.credNumber, balance: await ccdBalance(first.address) } : null);
   };
 
   // ---- 4. Account ----
   const createAccount = () => step('Creating the account on chain (a few seconds, free)…', async () => {
-    const { providerIndex, identityIndex } = summary;
-    const credNumber = await identity.current.nextCredNumber({ providerIndex, identityIndex });
-    const { address } = await identity.current.createAccount({ providerIndex, identityIndex, credNumber });
+    const index = await identity.current.nextCredNumber(summary.identity);
+    const { address, credNumber } = await identity.current.createAccount(summary.identity, { index });
     setAccount({ address, credNumber, balance: await ccdBalance(address) });
   });
   const refreshBalance = () => step('Reading the balance…', async () => {
@@ -254,7 +251,7 @@ export default function App() {
     const pending = cardPending;
     setCardPending(null);
     const done = await signAndPay(card, pending, await store.loadSeedPhrase(),
-      { providerIndex: summary.providerIndex, identityIndex: summary.identityIndex, credNumber: account.credNumber });
+      { ...summary.identity, credNumber: account.credNumber });
     setCardResult({ ok: done.ok, text: done.ok ? `Paid ${done.amount} ${card.token} to ${done.to}. Fee paid by ${card.company}.` : 'The chain refused the payment.' });
     setCardBal(await cardBalance(account.address, card.token));
   });
@@ -320,7 +317,7 @@ export default function App() {
 
         {screen === 'verify' && (
           <Card title="2. Verify your identity" note="Choose an identity provider. Its page opens inside the app; when you finish, it sends you back here.">
-            {providers.map((p) => <Button key={p.index} label={p.name} onPress={() => verifyWith(p)} />)}
+            {providers.map((p) => <Button key={p.id} label={p.name} onPress={() => verifyWith(p)} />)}
           </Card>
         )}
 
@@ -331,8 +328,8 @@ export default function App() {
         {screen === 'identity' && summary && (
           <>
             <Card title="3. Your identity" note="Issued to this wallet's own key (worked out from your seed phrase), so it's yours, and kept in secure storage. Your details stay in the wallet: they are not shown here, and never go on chain.">
-              <Fact label="Provider" value={`number ${summary.providerIndex}`} />
-              <Fact label="Valid until" value={`${summary.validTo.slice(0, 4)}-${summary.validTo.slice(4)}`} />
+              <Fact label="Provider" value={`number ${summary.identity.providerIndex}`} />
+              <Fact label="Valid until" value={summary.validTo.toISOString().slice(0, 7)} />
               <Fact label="Accounts allowed" value={`up to ${summary.maxAccounts}`} />
               <Button label={shownPhrase ? 'Hide my seed phrase' : 'Show my seed phrase'} kind="quiet" onPress={toggleSeedPhrase} />
               {shownPhrase && (
