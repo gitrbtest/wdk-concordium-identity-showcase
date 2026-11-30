@@ -166,26 +166,15 @@ CCD (for example with Concordium's testnet wallet faucet), or put your own testn
   `$env:EXPO_PUBLIC_RELAY="http://<the computer's IP>:4400"; npm start`, then install the app on the phone with
   `npm run android` (USB debugging on). The QR codes then open the request in the app from the phone's camera.
 
-## Which version of the packages
+## The packages it uses
 
-The showcase uses packed snapshots of our packages, in `exchange\packages\` and `wallet-app\packages\`: the
-identity package (`@concordium/wdk-identity-concordium`) and the wallet package
-(`@concordium/wdk-wallet-concordium`), from the `p2/20-tidy-up` branch of the fork. WDK's EVM module and everything
-else are fixed versions from npm.
+The showcase comes with the packages it uses, as packed snapshots in `exchange\packages\` and `wallet-app\packages\`: the
+identity package (`@concordium/wdk-identity-concordium`) and the wallet package (`@concordium/wdk-wallet-concordium`).
+Nothing has to be fetched from a branch. WDK's EVM module and everything else are fixed versions from npm.
 
-To use a newer identity package, clone the fork next to this repository (as `tether-wdk-concordium`), then:
-
-```powershell
-cd wallet-app
-npm run pack-packages
-npm install
-copy packages\concordium-wdk-identity-concordium-0.0.0.tgz ..\exchange\packages\
-cd ..\exchange
-npm install
-```
-
-(npm keeps an already installed copy with the same version number: if it does not pick up the new snapshot, delete
-`node_modules\@concordium\wdk-identity-concordium` and run `npm install` again.)
+The showcase is written for these snapshots. The packages in
+[`wdk-wallet-and-identity`](https://github.com/gitrbtest/tether-wdk-concordium/tree/wdk-wallet-and-identity) have a
+different API, so the showcase's code has to be changed before it can use them.
 
 ## Ports
 
